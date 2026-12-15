@@ -121,8 +121,70 @@ public class PerfisTestes
         Assert.Equal("powerpoint", Resolucao.Escolher(p, "POWERPNT.EXE", "Apresentação1").Id);
         Assert.Equal("google-slides", Resolucao.Escolher(p, "chrome", "Aula 3 - Apresentações Google - Google Chrome").Id);
         Assert.Equal("youtube", Resolucao.Escolher(p, "msedge", "Música - YouTube").Id);
-        Assert.Equal("pdf", Resolucao.Escolher(p, "chrome", "manual.pdf - Google Chrome").Id);
+        Assert.Equal("pdf-navegador", Resolucao.Escolher(p, "chrome", "manual.pdf - Google Chrome").Id);
+        Assert.Equal("pdf", Resolucao.Escolher(p, "Acrobat.exe", "manual.pdf - Adobe Acrobat").Id);
         Assert.Equal(Perfil.IdPadrao, Resolucao.Escolher(p, "notepad", "sem título").Id);
+    }
+
+    [Fact]
+    public void PdfNoNavegadorNaoMandaCtrlL()
+    {
+        // Ctrl+L no navegador vai para a barra de endereço: no PDF aberto no navegador o Iniciar manda F11
+        var p = PerfisProntos.Todos();
+        var b = new Botao { Id = "iniciar", Papel = "iniciar", Envia = ["F5"] };
+        var nav = Resolucao.Escolher(p, "msedge", "relatorio.pdf - Microsoft Edge");
+        Assert.Equal("F11", Resolucao.MapaEfetivo(p, nav, "x", b)!.Toque!.Tecla);
+        var leitor = Resolucao.Escolher(p, "SumatraPDF", "relatorio.pdf");
+        Assert.Equal("Ctrl+L", Resolucao.MapaEfetivo(p, leitor, "x", b)!.Toque!.Tecla);
+    }
+
+    [Fact]
+    public void KeynoteNoNavegadorNaoRecarregaAAba()
+    {
+        // de fábrica o Iniciar manda F5, que recarrega a aba do iCloud
+        var p = PerfisProntos.Todos();
+        var b = new Botao { Id = "iniciar", Papel = "iniciar", Envia = ["F5"] };
+        var kn = Resolucao.Escolher(p, "chrome", "Aula - Keynote - Google Chrome");
+        Assert.Equal("keynote-web", kn.Id);
+        Assert.Equal(TipoAcao.Nada, Resolucao.MapaEfetivo(p, kn, "x", b)!.Toque!.Tipo);
+    }
+
+    [Fact]
+    public void ResumoSoChamaDeNavegadoresAListaDeNavegadores()
+    {
+        var p = PerfisProntos.Todos();
+        Assert.Equal("obs64, obs32 e mais 1", p.First(x => x.Id == "obs").Resumo());
+        Assert.Equal("Acrobat, AcroRd32 e mais 4", p.First(x => x.Id == "pdf").Resumo());
+        Assert.Equal("navegadores, aba com “.pdf”", p.First(x => x.Id == "pdf-navegador").Resumo());
+        Assert.Equal("navegadores, aba com “YouTube”", p.First(x => x.Id == "youtube").Resumo());
+        Assert.Equal("POWERPNT", p.First(x => x.Id == "powerpoint").Resumo());
+    }
+
+    [Fact]
+    public void ConfiguracaoAntigaGanhaOsConsertosSemPerderOQueAPessoaMudou()
+    {
+        var pasta = Path.Combine(Path.GetTempPath(), "passador-teste-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(pasta);
+        var arq = Path.Combine(pasta, "config.json");
+        try
+        {
+            // como a 0.2.0 gravava: versão 1, PDF com a regra do navegador, Keynote sem toque no Iniciar
+            var velha = new Configuracao { Versao = 1 };
+            velha.Perfis.RemoveAll(x => x.Id == "pdf-navegador");
+            velha.Perfis.First(x => x.Id == "pdf").Regras.Add(new Regra { Processos = [.. PerfisProntos.Navegadores], TituloContem = [".pdf"] });
+            velha.Perfis.First(x => x.Id == "keynote-web").Mapas[Perfil.ChavePapel("iniciar")].Toque = null;
+            velha.Perfis.First(x => x.Id == "powerpoint").Mapas[Perfil.ChavePapel("avancar")].Segurar = Acao.DeTecla("F9");   // mudança dele
+            velha.Gravar(arq);
+
+            var c = Configuracao.Ler(arq);
+            Assert.Equal(2, c.Versao);
+            Assert.Equal("pdf-navegador", Resolucao.Escolher(c.Perfis, "chrome", "a.pdf - Google Chrome").Id);
+            Assert.Single(c.Perfis, x => x.Id == "pdf-navegador");
+            Assert.Equal(TipoAcao.Nada, c.Perfis.First(x => x.Id == "keynote-web").Mapas[Perfil.ChavePapel("iniciar")].Toque!.Tipo);
+            Assert.Equal("F9", c.Perfis.First(x => x.Id == "powerpoint").Mapas[Perfil.ChavePapel("avancar")].Segurar!.Tecla);
+            Assert.False(PerfisProntos.Atualizar(c));   // de novo não muda nada
+        }
+        finally { Directory.Delete(pasta, true); }
     }
 
     [Fact]

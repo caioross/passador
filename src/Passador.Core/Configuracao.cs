@@ -40,7 +40,8 @@ public sealed class Ajustes
 
 public sealed class Configuracao
 {
-    public int Versao { get; set; } = 1;
+    /// <summary>Versão do formato; PerfisProntos.Atualizar leva as antigas ao formato de agora.</summary>
+    public int Versao { get; set; } = 2;
     public Ajustes Ajustes { get; set; } = new();
     public List<AparelhoConhecido> Aparelhos { get; set; } = [];
     public List<Perfil> Perfis { get; set; } = PerfisProntos.Todos();
@@ -56,6 +57,7 @@ public sealed class Configuracao
             if (!File.Exists(arquivo)) return new Configuracao();
             var c = JsonSerializer.Deserialize<Configuracao>(File.ReadAllText(arquivo), Catalogo.Json) ?? new Configuracao();
             if (!c.Perfis.Any(p => p.Id == Perfil.IdPadrao)) c.Perfis.Insert(0, PerfisProntos.Todos()[0]);
+            PerfisProntos.Atualizar(c);
             return c;
         }
         catch (Exception ex)

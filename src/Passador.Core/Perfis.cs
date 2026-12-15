@@ -43,6 +43,27 @@ public sealed class Perfil
     public List<Combinacao> Combinacoes { get; set; } = [];
 
     public static string ChavePapel(string papel) => "papel:" + papel;
+
+    /// <summary>
+    /// Uma linha que diz quando o perfil vale (lista de perfis). "navegadores" só quando a regra é a lista de navegadores;
+    /// senão os dois primeiros programas e "e mais N"; com várias regras, "ou" entre as duas primeiras.
+    /// </summary>
+    public string Resumo()
+    {
+        if (Id == IdPadrao) return "Qualquer programa sem perfil";
+        if (Regras.Count == 0) return "Sem regra: nunca entra sozinho";
+        static string Uma(Regra r)
+        {
+            var n = r.Processos.Count;
+            var proc = n == 0 ? "qualquer programa"
+                : n == PerfisProntos.Navegadores.Length && r.Processos.All(x => PerfisProntos.Navegadores.Contains(x, StringComparer.OrdinalIgnoreCase)) ? "navegadores"
+                : n <= 2 ? string.Join(", ", r.Processos)
+                : $"{r.Processos[0]}, {r.Processos[1]} e mais {n - 2}";
+            return r.TituloContem.Count > 0 ? $"{proc}, aba com “{r.TituloContem[0]}”" : proc;
+        }
+        var s = string.Join(" ou ", Regras.Take(2).Select(Uma));
+        return Regras.Count > 2 ? s + $" (e mais {Regras.Count - 2} regras)" : s;
+    }
     public static string ChaveBotao(string modelo, string botao) => $"botao:{modelo}/{botao}";
 
     public MapaBotao? Mapa(string modelo, Botao b) =>
@@ -89,7 +110,7 @@ public static class Resolucao
 /// <summary>Os perfis que já vêm prontos (o dono muda à vontade; "Restaurar" volta a estes).</summary>
 public static class PerfisProntos
 {
-    static readonly string[] Navegadores = ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"];
+    public static readonly string[] Navegadores = ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"];
 
     static MapaBotao M(string? toque = null, string? duplo = null, string? segurar = null, ModoSegurar modo = ModoSegurar.UmaVez) => new()
     {
@@ -98,6 +119,57 @@ public static class PerfisProntos
         Segurar = segurar is null ? null : Acao.DeTecla(segurar),
         ModoSegurar = modo,
     };
+
+    /// <summary>
+    /// PDF aberto no navegador. Separado do perfil PDF desde a 0.2.1: lá o Iniciar manda Ctrl+L, que no navegador vai
+    /// para a barra de endereço; aqui ele manda F11 (tela cheia do navegador, que o F11 de novo desfaz).
+    /// </summary>
+    public static Perfil PdfNoNavegador() => new()
+    {
+        Id = "pdf-navegador", Nome = "PDF no navegador", Icone = "file-text",
+        Dica = "Um PDF aberto no navegador (aba com \".pdf\" no título). Iniciar põe o navegador em tela cheia (F11); de novo, sai.",
+        Regras = [new() { Processos = [.. Navegadores], TituloContem = [".pdf"] }],
+        Mapas =
+        {
+            [Perfil.ChavePapel("avancar")] = M(toque: "PageDown", segurar: "End"),
+            [Perfil.ChavePapel("voltar")] = M(toque: "PageUp", segurar: "Home"),
+            [Perfil.ChavePapel("iniciar")] = M(toque: "F11"),
+        },
+    };
+
+    static MapaBotao IniciarKeynoteWeb() { var m = M(segurar: "Esc"); m.Toque = new Acao { Tipo = TipoAcao.Nada }; return m; }
+
+    /// <summary>
+    /// Leva a configuração gravada por uma versão anterior aos perfis prontos de agora, sem desfazer o que a pessoa mudou:
+    /// versão 1 -> 2 (0.2.1): o perfil PDF perde a regra do navegador (que ia para a barra de endereço) e entra o
+    /// "PDF no navegador"; no Keynote no navegador, o toque do Iniciar, se ninguém configurou, deixa de mandar o F5 de
+    /// fábrica. Devolve true quando mudou algo.
+    /// </summary>
+    public static bool Atualizar(Configuracao c)
+    {
+        if (c.Versao >= 2) return false;
+        var pdf = c.Perfis.FirstOrDefault(p => p.Id == "pdf");
+        if (pdf is not null)
+        {
+            pdf.Regras.RemoveAll(r => r.TituloContem.Count == 1 && r.TituloContem[0] == ".pdf" && r.Processos.Any(x => Navegadores.Contains(x, StringComparer.OrdinalIgnoreCase)));
+            if (pdf.Dica == "Acrobat, Sumatra, Foxit ou um PDF aberto no navegador. Iniciar põe em tela cheia.")
+                pdf.Dica = "Acrobat, Sumatra ou Foxit. Iniciar põe em tela cheia (Ctrl+L).";
+        }
+        if (!c.Perfis.Any(p => p.Id == "pdf-navegador"))
+        {
+            var i = pdf is null ? c.Perfis.Count : c.Perfis.IndexOf(pdf) + 1;
+            c.Perfis.Insert(i, PdfNoNavegador());
+        }
+        var kn = c.Perfis.FirstOrDefault(p => p.Id == "keynote-web");
+        if (kn is not null)
+        {
+            var chave = Perfil.ChavePapel("iniciar");
+            if (!kn.Mapas.TryGetValue(chave, out var m)) kn.Mapas[chave] = IniciarKeynoteWeb();
+            else if (m.Toque is null) m.Toque = new Acao { Tipo = TipoAcao.Nada };
+        }
+        c.Versao = 2;
+        return true;
+    }
 
     public static List<Perfil> Todos() =>
     [
@@ -135,24 +207,20 @@ public static class PerfisProntos
         new()
         {
             Id = "keynote-web", Nome = "Keynote no navegador", Icone = "app-window",
-            Dica = "Keynote pelo iCloud, no navegador.",
+            Dica = "Keynote pelo iCloud, no navegador. Comece pelo botão Reproduzir; o Iniciar não recarrega mais a aba (de fábrica ele manda F5).",
             Regras = [new() { Processos = [.. Navegadores], TituloContem = ["Keynote"] }],
             Mapas =
             {
                 [Perfil.ChavePapel("avancar")] = M(toque: "Right"),
                 [Perfil.ChavePapel("voltar")] = M(toque: "Left"),
-                [Perfil.ChavePapel("iniciar")] = M(segurar: "Esc"),
+                [Perfil.ChavePapel("iniciar")] = IniciarKeynoteWeb(),
             },
         },
         new()
         {
             Id = "pdf", Nome = "PDF", Icone = "file-text",
-            Dica = "Acrobat, Sumatra, Foxit ou um PDF aberto no navegador. Iniciar põe em tela cheia.",
-            Regras =
-            [
-                new() { Processos = ["Acrobat", "AcroRd32", "SumatraPDF", "FoxitPDFReader", "FoxitPhantomPDF", "PDFXEdit"] },
-                new() { Processos = [.. Navegadores], TituloContem = [".pdf"] },
-            ],
+            Dica = "Acrobat, Sumatra ou Foxit. Iniciar põe em tela cheia (Ctrl+L).",
+            Regras = [new() { Processos = ["Acrobat", "AcroRd32", "SumatraPDF", "FoxitPDFReader", "FoxitPhantomPDF", "PDFXEdit"] }],
             Mapas =
             {
                 [Perfil.ChavePapel("avancar")] = M(toque: "PageDown", segurar: "End"),
@@ -160,6 +228,7 @@ public static class PerfisProntos
                 [Perfil.ChavePapel("iniciar")] = M(toque: "Ctrl+L", segurar: "Esc"),
             },
         },
+        PdfNoNavegador(),
         new()
         {
             Id = "youtube", Nome = "YouTube", Icone = "youtube",

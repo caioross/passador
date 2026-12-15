@@ -108,14 +108,7 @@ public sealed class PaginaPerfis : Grid, IPagina
         }
     }
 
-    static string Resumo(Perfil p)
-    {
-        if (p.Id == Perfil.IdPadrao) return "Qualquer programa sem perfil";
-        var r = p.Regras.FirstOrDefault();
-        if (r is null) return "Sem regra: nunca entra sozinho";
-        var proc = r.Processos.Count > 2 ? "navegadores" : string.Join(", ", r.Processos);
-        return r.TituloContem.Count > 0 ? $"{proc}, aba com “{r.TituloContem[0]}”" : proc;
-    }
+    static string Resumo(Perfil p) => p.Resumo();
 
     void MontarEditor()
     {
