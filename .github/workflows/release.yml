@@ -1,6 +1,6 @@
 # Lança uma versão: envie uma tag vX.Y.Z (com as notas em docs/novidades/X.Y.Z.md).
 # Compila o gancho nativo (MSVC do runner), roda os testes, gera o pacote do Velopack (com o delta da anterior) e
-# publica o Release com o instalador. O espelho.yml leva o release para a b75; os PCs instalados se atualizam sozinhos.
+# publica o Release com o instalador; os PCs instalados se atualizam sozinhos pelos Releases do GitHub.
 name: Release
 
 on:

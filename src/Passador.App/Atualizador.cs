@@ -10,21 +10,17 @@ using Velopack.Sources;
 namespace Passador.App;
 
 /// <summary>
-/// Atualização automática (Velopack): primeiro o espelho dos releases na b75 (clarify-atualizacoes.caiorossi.com/passador,
-/// o mesmo espelho dos apps da Clarify, e o host da rede de casa), depois os Releases do GitHub. Procura ao abrir e a cada 4 horas,
+/// Atualização automática (Velopack) pelos Releases do GitHub. Procura ao abrir e a cada 4 horas,
 /// baixa em segundo plano (só o que mudou) e aplica quando o Passador fecha, ou na hora se ninguém estiver apertando
 /// o passador. Volta de versão: se a versão nova cai seguidas vezes (o vigia decide) ou se o release foi apagado no
-/// GitHub (recolhidas.json), desce para a anterior. (Mesmo molde do Clarify Avaliador.)
+/// GitHub (recolhidas.json), desce para a anterior.
 /// </summary>
 public sealed class Atualizador
 {
     /// <summary>
-    /// O espelho genérico da b75 (serviço "atualizacoes", porta 3114). Pela internet ele responde no host público quando
-    /// a virada M4 do espelho estiver feita (plano do Núcleo); até lá, em casa e pela tailnet, no host da LAN.
-    /// O Passador tenta os dois, nesta ordem.
+    /// A única fonte de atualização é o repositório público no GitHub (desde a 0.2.2; antes havia um espelho privado).
     /// </summary>
-    public static readonly string[] FeedsPadrao =
-        ["https://clarify-atualizacoes.caiorossi.com/passador", "http://atualizacoes.caiorossi.com/passador", Repositorio];
+    public static readonly string[] FeedsPadrao = [Repositorio];
 
     /// <summary>
     /// O repositório é público desde a 0.2.0: os Releases do GitHub são a última fonte, a que funciona em qualquer
@@ -32,7 +28,7 @@ public sealed class Atualizador
     /// </summary>
     public const string Repositorio = "https://github.com/caioross/passador";
 
-    /// <summary>PASSADOR_FEED troca o endereço (uma pasta também vale), para testar sem tocar no espelho.</summary>
+    /// <summary>PASSADOR_FEED troca o endereço (uma pasta também vale), para testar sem tocar no GitHub.</summary>
     public static string[] Feeds => Environment.GetEnvironmentVariable("PASSADOR_FEED") is { Length: > 0 } f ? [f] : FeedsPadrao;
     public static string Feed => Feeds[0];
 

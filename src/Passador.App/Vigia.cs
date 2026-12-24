@@ -10,7 +10,6 @@ namespace Passador.App;
 /// fechado de propósito (caiu, travou), abre de novo na bandeja: o passador não pode ficar sem motor no meio de uma
 /// apresentação. Se a versão acabou de chegar e cai três vezes antes de ficar 3 minutos aberta, ela é a culpada e o
 /// vigia volta para a anterior. Cinco quedas em dez minutos de uma versão que já funcionou: para de insistir.
-/// (A mesma lógica do Clarify Instructor e do Avaliador.)
 /// </summary>
 static class Vigia
 {

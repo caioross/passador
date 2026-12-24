@@ -3,8 +3,8 @@
 #   powershell -File build.ps1                          -> testes + pacote local, versão do Directory.Build.props
 #   powershell -File build.ps1 -Versao 0.1.1 -Publicar  -> também publica no GitHub Releases (precisa de token)
 #
-# O GitHub Actions (.github/workflows/release.yml) roda este mesmo script quando uma tag v* é enviada; o
-# espelho.yml leva o release para a b75, de onde os PCs instalados se atualizam sozinhos.
+# O GitHub Actions (.github/workflows/release.yml) roda este mesmo script quando uma tag v* é enviada; os PCs
+# instalados se atualizam sozinhos pelos Releases do GitHub.
 param(
     [string]$Versao = "",
     [switch]$Publicar,
